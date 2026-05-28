@@ -1,0 +1,14 @@
+# Ignore Firebase service account key
+firebase-service-account.json
+
+# Node modules (common)
+node_modules/
+node_modules
+.env
+.env.dev
+.env.development
+.env.production
+package-lock.json
+logs
+
+config/google-service-account.json

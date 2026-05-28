@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat App - Real-time Messaging</title>
+    <script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #128c7e;
+            --primary-dark: #075e54;
+            --secondary: #dcf8c6;
+            --background: #f0f2f5;
+            --sidebar-bg: #111b21;
+            --chat-bg: #efeae2;
+            --text-primary: #111b21;
+            --text-secondary: #667781;
+            --white: #ffffff;
+            --gray-light: #f8f9fa;
+            --gray-medium: #e9ecef;
+            --gray-dark: #6c757d;
+            --success: #25d366;
+            --error: #dc3545;
+            --warning: #ffc107;
+            --shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+            --shadow-lg: 0 10px 20px rgba(0,0,0,0.19), 0 6px 6px rgba(0,0,0,0.23);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: var(--background);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Login Screen */
+        .login-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            padding: 20px;
+        }
+
+        .login-card {
+            background: var(--white);
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .login-header h1 {
+            color: var(--primary);
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .login-header p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--gray-medium);
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: var(--white);
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .btn:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn:disabled {
+            background: var(--gray-dark);
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--primary);
+            color: var(--white);
+        }
+
+        .toggle-form {
+            text-align: center;
+            margin-top: 20px;
+            color: var(--text-secondary);
+        }
+
+        .toggle-form a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        /* Main App */
+        .app-container {
+            display: none;
+            height: 100vh;
+            background: var(--background);
+        }
+
+        .app-content {
+            display: flex;
+            height: 100%;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 350px;
+            background: var(--sidebar-bg);
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--gray-medium);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            background: var(--primary-dark);
+            color: var(--white);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .sidebar-header h2 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: background-color 0.3s;
+        }
+
+        .user-menu:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--gray-medium);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .search-box {
+            padding: 15px;
+            background: var(--sidebar-bg);
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 15px;
+            background: var(--gray-medium);
+            border: none;
+            border-radius: 20px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .search-input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .chat-list {
+            flex: 1;
+            overflow-y: auto;
+            background: var(--sidebar-bg);
+        }
+
+        .chat-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .chat-item:hover {
+            background: rgba(255,255,255,0.05);
+        }
+
+        .chat-item.active {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .chat-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--gray-medium);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            font-weight: 600;
+            margin-right: 15px;
+            position: relative;
+        }
+
+        .online-indicator {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 12px;
+            height: 12px;
+            background: var(--success);
+            border: 2px solid var(--sidebar-bg);
+            border-radius: 50%;
+        }
+
+        .offline-indicator {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 12px;
+            height: 12px;
+            background: var(--gray-dark);
+            border: 2px solid var(--sidebar-bg);
+            border-radius: 50%;
+        }
+
+        .chat-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .chat-name {
+            color: var(--white);
+            font-weight: 500;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .chat-last-message {
+            color: var(--text-secondary);
+            font-size: 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .chat-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+        }
+
+        .chat-time {
+            color: var(--text-secondary);
+            font-size: 12px;
+        }
+
+        .unread-badge {
+            background: var(--success);
+            color: var(--white);
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        /* Chat Area */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--chat-bg);
+        }
+
+        .chat-header {
+            padding: 20px;
+            background: var(--white);
+            border-bottom: 1px solid var(--gray-medium);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .chat-user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .chat-user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--gray-medium);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .chat-user-details h3 {
+            color: var(--text-primary);
+            font-size: 16px;
+            margin-bottom: 2px;
+        }
+
+        .chat-user-status {
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        .chat-actions {
+            display: flex;
+            gap: 15px;
+        }
+
+        .action-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 20px;
+            transition: color 0.3s;
+        }
+
+        .action-btn:hover {
+            color: var(--primary);
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            display: flex;
+            gap: 10px;
+            max-width: 70%;
+        }
+
+        .message.sent {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message.received {
+            align-self: flex-start;
+        }
+
+        .message-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--gray-medium);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            font-weight: 600;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .message-content {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .message-bubble {
+            padding: 10px 14px;
+            border-radius: 18px;
+            word-wrap: break-word;
+            position: relative;
+        }
+
+        .message.sent .message-bubble {
+            background: var(--secondary);
+            color: var(--text-primary);
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.received .message-bubble {
+            background: var(--white);
+            color: var(--text-primary);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-time {
+            font-size: 11px;
+            color: #999;
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+        }
+
+        .message-status {
+            font-size: 12px;
+            color: #999;
+            font-weight: bold;
+        }
+
+        .message.sent[data-message-status="seen"] .message-status {
+            color: #53bdeb;
+        }
+
+        .message.sent[data-message-status="delivered"] .message-status {
+            color: #999;
+        }
+
+        .message.sent[data-message-status="sent"] .message-status {
+            color: #999;
+        }
+
+        .message.sent .message-time {
+            text-align: right;
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            padding: 8px 14px;
+            background: var(--white);
+            border-radius: 18px;
+            border-bottom-left-radius: 4px;
+            width: fit-content;
+            margin: 10px 0;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .typing-content {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .typing-dots {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--text-secondary);
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+            }
+            30% {
+                transform: translateY(-10px);
+            }
+        }
+
+        /* Input Area */
+        .input-area {
+            padding: 20px;
+            background: var(--white);
+            border-top: 1px solid var(--gray-medium);
+        }
+
+        .input-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--gray-light);
+            border-radius: 25px;
+            padding: 8px;
+        }
+
+        .input-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 20px;
+            transition: color 0.3s;
+        }
+
+        .input-btn:hover {
+            color: var(--primary);
+        }
+
+        .message-input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            outline: none;
+            font-size: 14px;
+            padding: 8px;
+        }
+
+        .send-btn {
+            background: var(--primary);
+            color: var(--white);
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .send-btn:hover {
+            background: var(--primary-dark);
+        }
+
+        .send-btn:disabled {
+            background: var(--gray-dark);
+            cursor: not-allowed;
+        }
+
+        /* Empty State */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        .toast {
+            background: var(--white);
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            margin-bottom: 10px;
+            min-width: 250px;
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast.success {
+            border-left: 4px solid var(--success);
+        }
+
+        .toast.error {
+            border-left: 4px solid var(--error);
+        }
+
+        .toast.warning {
+            border-left: 4px solid var(--warning);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 3px solid var(--gray-medium);
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                position: absolute;
+                z-index: 10;
+                transform: translateX(-100%);
+                transition: transform 0.3s;
+            }
+
+            .sidebar.mobile-open {
+                transform: translateX(0);
+            }
+
+            .chat-area {
+                width: 100%;
+            }
+
+            .message {
+                max-width: 85%;
+            }
+        }
+
+        /* Group Creation Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--white);
+            padding: 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: var(--text-primary);
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+
+        .member-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid var(--gray-medium);
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .member-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid var(--gray-medium);
+        }
+
+        .member-item:last-child {
+            border-bottom: none;
+        }
+
+        .member-checkbox {
+            margin-right: 10px;
+        }
+
+        .member-info {
+            flex: 1;
+        }
+
+        .member-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--gray-medium);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            font-weight: 600;
+            font-size: 12px;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Container -->
+    <div id="loginContainer" class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <h1>Chat App</h1>
+                <p>Connect with friends instantly</p>
+            </div>
+            
+            <!-- Login Form -->
+            <div id="loginForm">
+                <div class="form-group">
+                    <label for="loginEmail">Email</label>
+                    <input type="email" id="loginEmail" placeholder="Enter your email">
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" placeholder="Enter your password">
+                </div>
+                <button class="btn" onclick="login()">Login</button>
+                <div class="toggle-form">
+                    Don't have an account? <a href="#" onclick="toggleForm()">Register</a>
+                </div>
+            </div>
+            
+            <!-- Register Form -->
+            <div id="registerForm" style="display: none;">
+                <div class="form-group">
+                    <label for="registerName">Name</label>
+                    <input type="text" id="registerName" placeholder="Enter your name">
+                </div>
+                <div class="form-group">
+                    <label for="registerEmail">Email</label>
+                    <input type="email" id="registerEmail" placeholder="Enter your email">
+                </div>
+                <div class="form-group">
+                    <label for="registerPassword">Password</label>
+                    <input type="password" id="registerPassword" placeholder="Enter your password">
+                </div>
+                <button class="btn" onclick="register()">Register</button>
+                <div class="toggle-form">
+                    Already have an account? <a href="#" onclick="toggleForm()">Login</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="appContainer" class="app-container">
+        <div class="app-content">
+            <!-- Sidebar -->
+            <div class="sidebar">
+                <div class="sidebar-header">
+                    <h2>Chat App</h2>
+                    <div class="user-menu" onclick="logout()">
+                        <div class="user-avatar" id="currentUserAvatar">U</div>
+                        <span>Logout</span>
+                    </div>
+                </div>
+                
+                <div class="search-box">
+                    <input type="text" class="search-input" placeholder="Search chats..." onkeyup="searchChats(this.value)">
+                </div>
+                
+                <div class="chat-list" id="chatList">
+                    <!-- Chat items will be added here -->
+                </div>
+            </div>
+
+            <!-- Chat Area -->
+            <div class="chat-area">
+                <!-- Empty State -->
+                <div id="emptyState" class="empty-state">
+                    <div class="empty-state-icon">Chat</div>
+                    <h3>Welcome to Chat App</h3>
+                    <p>Select a conversation to start messaging</p>
+                </div>
+
+                <!-- Chat Header (Hidden initially) -->
+                <div id="chatHeader" class="chat-header" style="display: none;">
+                    <div class="chat-user-info">
+                        <div class="chat-user-avatar" id="chatUserAvatar">U</div>
+                        <div class="chat-user-details">
+                            <h3 id="chatUserName">User Name</h3>
+                            <div class="chat-user-status" id="chatUserStatus">Online</div>
+                        </div>
+                    </div>
+                    <div class="chat-actions">
+                        <button class="action-btn" onclick="testTyping()" title="Test Typing Indicator">T</button>
+                        <button class="action-btn">Search</button>
+                        <button class="action-btn">More</button>
+                    </div>
+                </div>
+
+                <!-- Messages Container -->
+                <div id="messagesContainer" class="messages-container" style="display: none;">
+                    <!-- Messages will be added here -->
+                </div>
+
+                <!-- Input Area -->
+                <div id="inputArea" class="input-area" style="display: none;">
+                    <div class="input-container">
+                        <div class="input-actions">
+                            <button class="input-btn">Emoji</button>
+                            <button class="input-btn">Attach</button>
+                        </div>
+                        <input type="text" class="message-input" id="messageInput" placeholder="Type a message..." onkeypress="handleKeyPress(event)" onfocus="handleInputFocus()" onblur="handleInputBlur()">
+                        <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+                            <span>Send</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Group Creation Modal -->
+    <div id="groupModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Create Group</h2>
+                <button class="close-btn" onclick="closeGroupModal()">&times;</button>
+            </div>
+            <div class="form-group">
+                <label for="groupName">Group Name</label>
+                <input type="text" id="groupName" placeholder="Enter group name">
+            </div>
+            <div class="form-group">
+                <label for="groupDescription">Description (Optional)</label>
+                <input type="text" id="groupDescription" placeholder="Enter group description">
+            </div>
+            <div class="form-group">
+                <label>Select Members</label>
+                <div class="member-list" id="memberList">
+                    <!-- Members will be added here -->
+                </div>
+            </div>
+            <button class="btn" onclick="createGroup()">Create Group</button>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_BASE_URL = "http://localhost:8082/api";
+        const SOCKET_URL = "http://localhost:8082";
+
+        // Global State
+        let currentUser = null;
+        let socket = null;
+        let currentChat = null;
+        let chats = [];
+        let users = [];
+        let typingTimeout = null;
+        let typingDebounceTimeout = null;
+        let isTyping = false;
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAuth();
+            
+            // Refresh user list every 30 seconds to update online status
+            setInterval(() => {
+                if (currentUser && socket) {
+                    loadChats();
+                }
+            }, 30000);
+        });
+
+        // Authentication Functions
+        function checkAuth() {
+            const token = localStorage.getItem('token');
+            if (token) {
+                verifyToken(token);
+            } else {
+                showLogin();
+            }
+        }
+
+        function verifyToken(token) {
+            fetch(`${API_BASE_URL}/auth/profile`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentUser = data.user;
+                    localStorage.setItem('token', token);
+                    showApp();
+                    initializeSocket();
+                    loadChats();
+                    loadUsers();
+                } else {
+                    showLogin();
+                }
+            })
+            .catch(error => {
+                console.error('Token verification failed:', error);
+                showLogin();
+            });
+        }
+
+        function login() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            if (!email || !password) {
+                showToast('Please fill all fields', 'warning');
+                return;
+            }
+
+            fetch(`${API_BASE_URL}/auth/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ email, password })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentUser = data.user;
+                    localStorage.setItem('token', data.token);
+                    showToast('Login successful!', 'success');
+                    showApp();
+                    initializeSocket();
+                    loadChats();
+                    loadUsers();
+                } else {
+                    showToast(data.message || 'Login failed', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Login error:', error);
+                showToast('Login failed. Please try again.', 'error');
+            });
+        }
+
+        function register() {
+            const name = document.getElementById('registerName').value.trim();
+            const email = document.getElementById('registerEmail').value.trim();
+            const password = document.getElementById('registerPassword').value;
+
+            if (!name || !email || !password) {
+                showToast('Please fill all fields', 'warning');
+                return;
+            }
+
+            fetch(`${API_BASE_URL}/auth/register`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ name, email, password })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast('Registration successful! Please check your email for verification.', 'success');
+                    toggleForm();
+                } else {
+                    showToast(data.message || 'Registration failed', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Registration error:', error);
+                showToast('Registration failed. Please try again.', 'error');
+            });
+        }
+
+        function logout() {
+            // Stop typing before logout
+            stopTyping();
+            
+            localStorage.removeItem('token');
+            if (socket) {
+                socket.disconnect();
+            }
+            currentUser = null;
+            currentChat = null;
+            chats = [];
+            showLogin();
+        }
+
+        function toggleForm() {
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            
+            if (loginForm.style.display === 'none') {
+                loginForm.style.display = 'block';
+                registerForm.style.display = 'none';
+            } else {
+                loginForm.style.display = 'none';
+                registerForm.style.display = 'block';
+            }
+        }
+
+        // UI Functions
+        function showLogin() {
+            document.getElementById('loginContainer').style.display = 'flex';
+            document.getElementById('appContainer').style.display = 'none';
+        }
+
+        function showApp() {
+            document.getElementById('loginContainer').style.display = 'none';
+            document.getElementById('appContainer').style.display = 'block';
+            updateUserUI();
+        }
+
+        function updateUserUI() {
+            if (currentUser) {
+                const avatar = document.getElementById('currentUserAvatar');
+                avatar.textContent = currentUser.name.charAt(0).toUpperCase();
+            }
+        }
+
+        // Socket.IO Functions
+        function initializeSocket() {
+            const token = localStorage.getItem('token');
+            
+            socket = io(SOCKET_URL, {
+                auth: { token }
+            });
+
+            socket.on('connect', () => {
+                console.log('Connected to server');
+                showToast('Connected to chat server', 'success');
+            });
+
+            socket.on('disconnect', () => {
+                console.log('Disconnected from server');
+                showToast('Disconnected from chat server', 'warning');
+            });
+
+            socket.on('new-message', (data) => {
+                console.log('New message received:', data);
+                console.log('Current chat ID:', currentChat?._id);
+                console.log('Message chat ID:', data.chatId);
+                
+                if (data.message) {
+                    // Always add message to UI if we're in the right chat
+                    if (currentChat && data.chatId === currentChat._id) {
+                        addMessageToUI(data.message);
+                        
+                        // CRITICAL: Acknowledge message receipt to sender
+                        socket.emit('message-received', { messageId: data.message._id }, (response) => {
+                            if (response && response.success) {
+                                console.log('Message receipt acknowledged:', data.message._id);
+                            }
+                        });
+                    } else {
+                        // Show notification for other chats
+                        showToast(`New message from ${data.message.sender.name}`, 'info');
+                        // Update chat with new message and move to top
+                        updateChatWithNewMessage(data.chatId, data.message);
+                        
+                        // Also acknowledge receipt if not in active chat
+                        socket.emit('message-received', { messageId: data.message._id }, (response) => {
+                            if (response && response.success) {
+                                console.log('Background message receipt acknowledged:', data.message._id);
+                            }
+                        });
+                    }
+                }
+            });
+
+            socket.on('typing', (data) => {
+                if (currentChat && data.chatId === currentChat._id) {
+                    showTypingIndicator(data.isTyping, data.userId);
+                }
+            });
+
+            socket.on('user:status', (data) => {
+                console.log('User status update:', data);
+                updateUserStatus(data.userId, data.isOnline, data.lastSeen);
+                // Refresh user list to update online status
+                loadChats();
+            });
+
+            socket.on('message-status', (data) => {
+                console.log('Message status update:', data);
+                updateMessageStatus(data.messageId, data.status);
+            });
+
+            socket.on('messages-seen', (data) => {
+                console.log('Messages seen update:', data);
+                // Update status for all seen messages
+                data.messageIds.forEach(messageId => {
+                    updateMessageStatus(messageId, 'seen');
+                });
+            });
+
+            socket.on('online-users', (data) => {
+                console.log('Online users:', data.users);
+            });
+
+            socket.on('error', (error) => {
+                console.error('Socket error:', error);
+                showToast(error.message, 'error');
+            });
+        }
+
+        // Chat Functions
+        function loadChats() {
+            // Load all users as contact list
+            fetch(`${API_BASE_URL}/users`, {
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.users) {
+                    // Convert users to chat format for display
+                    chats = data.users.map(user => ({
+                        _id: user._id,
+                        isGroup: false,
+                        participants: [
+                            { user: user },
+                            { user: currentUser }
+                        ],
+                        lastMessage: { content: 'Start chatting!', createdAt: new Date() },
+                        unreadCount: 0
+                    }));
+                    updateChatList();
+                } else {
+                    // If no users, show empty state
+                    chats = [];
+                    updateChatList();
+                    showToast('No users found.', 'info');
+                }
+            })
+            .catch(error => {
+                console.error('Error loading users:', error);
+                showToast('Failed to load users', 'error');
+                // Fallback to mock data
+                chats = [
+                    {
+                        _id: '507f1f77bcf86cd799439011',
+                        isGroup: false,
+                        participants: [
+                            { user: { _id: '507f1f77bcf86cd799439011', name: 'Alice', avatar: 'A', isOnline: true } },
+                            { user: currentUser }
+                        ],
+                        lastMessage: { content: 'Start chatting!', createdAt: new Date() },
+                        unreadCount: 0
+                    },
+                    {
+                        _id: '507f1f77bcf86cd799439012',
+                        isGroup: false,
+                        participants: [
+                            { user: { _id: '507f1f77bcf86cd799439012', name: 'Bob', avatar: 'B', isOnline: false } },
+                            { user: currentUser }
+                        ],
+                        lastMessage: { content: 'Start chatting!', createdAt: new Date() },
+                        unreadCount: 0
+                    }
+                ];
+                updateChatList();
+            });
+        }
+
+        function loadUsers() {
+            fetch(`${API_BASE_URL}/users`, {
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.users) {
+                    users = data.users;
+                    console.log('Loaded users:', users);
+                } else {
+                    users = [];
+                    showToast('No users found. Create some users first.', 'info');
+                }
+            })
+            .catch(error => {
+                console.error('Error loading users:', error);
+                showToast('Failed to load users', 'error');
+                // Fallback to mock data for testing
+                users = [
+                    { _id: '507f1f77bcf86cd799439011', name: 'Alice', email: 'alice@example.com', isOnline: true },
+                    { _id: '507f1f77bcf86cd799439012', name: 'Bob', email: 'bob@example.com', isOnline: false },
+                    { _id: '507f1f77bcf86cd799439013', name: 'Charlie', email: 'charlie@example.com', isOnline: true }
+                ];
+            });
+        }
+
+        function updateChatList() {
+            const chatList = document.getElementById('chatList');
+            chatList.innerHTML = '';
+
+            // Sort chats by most recent message (latest first)
+            const sortedChats = [...chats].sort((a, b) => {
+                const timeA = new Date(a.lastMessage?.createdAt || 0);
+                const timeB = new Date(b.lastMessage?.createdAt || 0);
+                return timeB - timeA; // Latest first
+            });
+
+            console.log('Sorted chats:', sortedChats.map(c => ({
+                name: c.participants?.[1]?.user?.name || c.groupName || 'Unknown',
+                lastMessage: c.lastMessage?.content || 'No messages',
+                time: c.lastMessage?.createdAt
+            })));
+
+            sortedChats.forEach(chat => {
+                const chatItem = createChatItem(chat);
+                chatList.appendChild(chatItem);
+            });
+        }
+
+        function createChatItem(chat) {
+            const div = document.createElement('div');
+            div.className = 'chat-item';
+            div.onclick = () => openChat(chat);
+
+            const otherParticipant = chat.participants.find(p => p.user._id !== currentUser._id);
+            const displayName = chat.isGroup ? chat.groupName : otherParticipant.user.name;
+            const avatar = chat.isGroup ? 'G' : otherParticipant.user.name.charAt(0).toUpperCase();
+            const isOnline = chat.isGroup ? true : otherParticipant.user.isOnline;
+
+            div.innerHTML = `
+                <div class="chat-avatar">
+                    ${avatar}
+                    ${isOnline ? '<div class="online-indicator"></div>' : '<div class="offline-indicator"></div>'}
+                </div>
+                <div class="chat-info">
+                    <div class="chat-name">${displayName}</div>
+                    <div class="chat-last-message">${chat.lastMessage?.content || 'No messages yet'}</div>
+                </div>
+                <div class="chat-meta">
+                    <div class="chat-time">${formatTime(chat.lastMessage?.createdAt)}</div>
+                    ${chat.unreadCount > 0 ? `<div class="unread-badge">${chat.unreadCount}</div>` : ''}
+                </div>
+            `;
+
+            return div;
+        }
+
+        function openChat(chat) {
+            currentChat = chat;
+            
+            // Update UI
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('chatHeader').style.display = 'flex';
+            document.getElementById('messagesContainer').style.display = 'flex';
+            document.getElementById('inputArea').style.display = 'block';
+            document.getElementById('sendBtn').disabled = true; // Disable until chat is joined
+
+            // Update chat header
+            const otherParticipant = chat.participants.find(p => p.user._id !== currentUser._id);
+            const displayName = chat.isGroup ? chat.groupName : otherParticipant.user.name;
+            const avatar = chat.isGroup ? 'G' : otherParticipant.user.name.charAt(0).toUpperCase();
+            
+            document.getElementById('chatUserName').textContent = displayName;
+            document.getElementById('chatUserAvatar').textContent = avatar;
+
+            // Create or join chat
+            if (!chat.isGroup) {
+                // Create one-to-one chat if it doesn't exist
+                createOrJoinOneToOneChat(otherParticipant.user._id);
+            } else {
+                // Join group chat
+                joinChatRoom(chat._id);
+            }
+
+            // Update active chat in list
+            document.querySelectorAll('.chat-item').forEach(item => item.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+        }
+
+        function createOrJoinOneToOneChat(participantId) {
+            // First try to create the chat
+            fetch(`${API_BASE_URL}/chat/one-to-one`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                },
+                body: JSON.stringify({
+                    participantId: participantId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentChat = data.chat;
+                    joinChatRoom(currentChat._id);
+                    loadMessages(currentChat._id);
+                } else {
+                    // Chat might already exist, try to find it
+                    findExistingChat(participantId);
+                }
+            })
+            .catch(error => {
+                console.error('Error creating chat:', error);
+                showToast('Failed to create chat', 'error');
+            });
+        }
+
+        function findExistingChat(participantId) {
+            // Try to load existing chats
+            fetch(`${API_BASE_URL}/chat`, {
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.chats) {
+                    const existingChat = data.chats.find(chat => 
+                        !chat.isGroup && 
+                        chat.participants.some(p => p.user._id === participantId)
+                    );
+                    
+                    if (existingChat) {
+                        currentChat = existingChat;
+                        joinChatRoom(existingChat._id);
+                        loadMessages(existingChat._id);
+                    } else {
+                        showToast('Could not find or create chat', 'error');
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error finding chat:', error);
+                showToast('Failed to find chat', 'error');
+            });
+        }
+
+        function joinChatRoom(chatId) {
+            if (socket) {
+                socket.emit('join-chat', chatId, (response) => {
+                    if (response && response.success) {
+                        console.log('Successfully joined chat:', chatId);
+                        // Enable send button now that we're in the room
+                        document.getElementById('sendBtn').disabled = false;
+                        // Mark all messages as seen when opening chat
+                        markAllMessagesAsSeen();
+                    } else {
+                        console.error('Failed to join chat:', response ? response.message : 'Unknown error');
+                        showToast('Failed to join chat room', 'error');
+                    }
+                });
+            }
+        }
+
+        function loadMessages(chatId) {
+            // Mock messages for now - replace with actual API call
+            const messages = [
+                {
+                    _id: '1',
+                    sender: { _id: '2', name: 'Alice' },
+                    content: 'Hey there!',
+                    createdAt: new Date(Date.now() - 3600000),
+                    messageType: 'text'
+                },
+                {
+                    _id: '2',
+                    sender: { _id: currentUser._id, name: currentUser.name },
+                    content: 'Hi Alice! How are you?',
+                    createdAt: new Date(Date.now() - 3000000),
+                    messageType: 'text'
+                }
+            ];
+
+            const messagesContainer = document.getElementById('messagesContainer');
+            messagesContainer.innerHTML = '';
+
+            messages.forEach(message => {
+                addMessageToUI(message);
+            });
+        }
+
+        function addMessageToUI(message) {
+            const messagesContainer = document.getElementById('messagesContainer');
+            const messageElement = document.createElement('div');
+            
+            const isOwnMessage = message.sender._id === currentUser._id;
+            messageElement.className = `message ${isOwnMessage ? 'sent' : 'received'}`;
+            
+            const time = formatTime(message.createdAt);
+            const statusIcon = getMessageStatusIcon(message.status, message.deliveredTo, message.seenBy);
+            
+            messageElement.innerHTML = `
+                <div class="message-content">
+                    ${message.content}
+                    <div class="message-time">
+                        ${time}
+                        ${isOwnMessage ? `<span class="message-status">${statusIcon}</span>` : ''}
+                    </div>
+                </div>
+                <div class="message-avatar">${message.sender.name.charAt(0).toUpperCase()}</div>
+            `;
+            
+            // Store message ID and status for status updates
+            messageElement.dataset.messageId = message._id;
+            messageElement.dataset.messageStatus = message.status || 'sent';
+            
+            messagesContainer.appendChild(messageElement);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            
+            // CRITICAL: Only mark OTHER users' messages as seen, not our own
+            // This prevents false blue ticks on our own messages
+            if (!isOwnMessage && message.status !== 'seen') {
+                // Small delay to ensure message is rendered first
+                setTimeout(() => {
+                    markMessageAsSeen(message._id);
+                }, 100);
+            }
+        }
+
+        function getMessageStatusIcon(status, deliveredTo, seenBy) {
+            if (status === 'seen') {
+                return '✓✓'; // Double check blue
+            } else if (status === 'delivered') {
+                return '✓✓'; // Double check gray
+            } else {
+                return '✓'; // Single check
+            }
+        }
+
+        function updateMessageStatus(messageId, status) {
+            const messageElement = document.querySelector(`[data-message-id="${messageId}"]`);
+            if (messageElement) {
+                const statusElement = messageElement.querySelector('.message-status');
+                if (statusElement) {
+                    statusElement.textContent = getMessageStatusIcon(status);
+                    // Update data attribute for CSS styling
+                    messageElement.dataset.messageStatus = status;
+                }
+            }
+        }
+
+        function updateChatWithNewMessage(chatId, newMessage) {
+            // Find the chat in our list and update its last message
+            const chatIndex = chats.findIndex(chat => chat._id === chatId);
+            if (chatIndex !== -1) {
+                // Update the chat with new message info
+                chats[chatIndex].lastMessage = {
+                    content: newMessage.content,
+                    createdAt: newMessage.createdAt
+                };
+                chats[chatIndex].unreadCount = (chats[chatIndex].unreadCount || 0) + 1;
+                
+                // Move this chat to the top of the array
+                const updatedChat = chats.splice(chatIndex, 1)[0];
+                chats.unshift(updatedChat);
+                
+                // Re-render chat list
+                updateChatList();
+            }
+        }
+
+        function markMessageAsSeen(messageId) {
+            if (socket && currentChat) {
+                socket.emit('mark-message-seen', { messageId }, (response) => {
+                    if (response && response.success) {
+                        console.log('Message marked as seen:', messageId);
+                    }
+                });
+            }
+        }
+
+        function markAllMessagesAsSeen() {
+            if (socket && currentChat) {
+                fetch(`${API_BASE_URL}/message-status/chat/${currentChat._id}/seen-all`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        console.log('All messages marked as seen:', data.data.messagesMarked);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error marking all messages as seen:', error);
+                });
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+
+            if (!message || !currentChat) return;
+
+            // Send via API
+            fetch(`${API_BASE_URL}/message`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                },
+                body: JSON.stringify({
+                    chatId: currentChat._id,
+                    content: message,
+                    messageType: 'text'
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    input.value = '';
+                    // Message will be received via socket event
+                } else {
+                    showToast('Failed to send message: ' + data.message, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Send message error:', error);
+                showToast('Failed to send message', 'error');
+            });
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+                // Stop typing when message is sent
+                stopTyping();
+            } else {
+                // Send typing indicator with enhanced debounce
+                if (socket && currentChat) {
+                    startTyping();
+                }
+            }
+        }
+
+        // Enhanced typing functions with proper debounce and timeout
+        function startTyping() {
+            if (!socket || !currentChat) return;
+
+            // Clear existing debounce timeout
+            if (typingDebounceTimeout) {
+                clearTimeout(typingDebounceTimeout);
+            }
+
+            // Set debounce timeout to prevent excessive events
+            typingDebounceTimeout = setTimeout(() => {
+                if (!isTyping) {
+                    isTyping = true;
+                    // Send typing-start event (server handles debounce)
+                    socket.emit('typing-start', { 
+                        chatId: currentChat._id 
+                    });
+                    console.log('Sent typing-start event for chat:', currentChat._id);
+                }
+            }, 300); // 300ms debounce for client-side
+
+            // Clear existing typing timeout
+            if (typingTimeout) {
+                clearTimeout(typingTimeout);
+            }
+
+            // Set timeout to automatically stop typing after inactivity
+            typingTimeout = setTimeout(() => {
+                stopTyping();
+            }, 3000); // Stop after 3 seconds of inactivity
+        }
+
+        function stopTyping() {
+            if (!socket || !currentChat || !isTyping) return;
+
+            isTyping = false;
+
+            // Clear all timeouts
+            if (typingDebounceTimeout) {
+                clearTimeout(typingDebounceTimeout);
+                typingDebounceTimeout = null;
+            }
+            if (typingTimeout) {
+                clearTimeout(typingTimeout);
+                typingTimeout = null;
+            }
+
+            // Send typing-stop event
+            socket.emit('typing-stop', { 
+                chatId: currentChat._id 
+            });
+            console.log('Sent typing-stop event for chat:', currentChat._id);
+        }
+
+        // Handle input focus/blur events for better typing detection
+        function handleInputFocus() {
+            if (socket && currentChat) {
+                startTyping();
+            }
+        }
+
+        function handleInputBlur() {
+            stopTyping();
+        }
+
+        function showTypingIndicator(isTyping, userId) {
+            const messagesContainer = document.getElementById('messagesContainer');
+            const existingIndicator = document.querySelector('.typing-indicator');
+
+            if (isTyping) {
+                if (!existingIndicator) {
+                    // Find user name from participants
+                    const userName = getUserNameById(userId);
+                    const typingDiv = document.createElement('div');
+                    typingDiv.className = 'typing-indicator';
+                    typingDiv.innerHTML = `
+                        <div class="typing-content">
+                            <strong>${userName}</strong> is typing
+                            <div class="typing-dots">
+                                <div class="typing-dot"></div>
+                                <div class="typing-dot"></div>
+                                <div class="typing-dot"></div>
+                            </div>
+                        </div>
+                    `;
+                    messagesContainer.appendChild(typingDiv);
+                    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                    console.log(`Showing typing indicator for ${userName} (${userId})`);
+                }
+            } else {
+                if (existingIndicator) {
+                    existingIndicator.remove();
+                    console.log(`Hiding typing indicator for user ${userId}`);
+                }
+            }
+        }
+
+        // Helper function to get user name by ID
+        function getUserNameById(userId) {
+            // Check current chat participants first
+            if (currentChat && currentChat.participants) {
+                const participant = currentChat.participants.find(p => p.user._id === userId);
+                if (participant && participant.user.name) {
+                    return participant.user.name;
+                }
+            }
+            
+            // Check users list
+            const user = users.find(u => u._id === userId);
+            if (user && user.name) {
+                return user.name;
+            }
+            
+            // Fallback to generic name
+            return 'Someone';
+        }
+
+        // Test function for typing indicators
+        function testTyping() {
+            if (!socket || !currentChat) {
+                showToast('Please join a chat first', 'warning');
+                return;
+            }
+
+            showToast('Testing typing indicators...', 'info');
+            
+            // Simulate typing start
+            console.log('Testing typing start...');
+            socket.emit('typing-start', { chatId: currentChat._id });
+            
+            // Show local typing indicator for testing
+            showTypingIndicator(true, currentUser._id);
+            
+            // Stop after 3 seconds
+            setTimeout(() => {
+                console.log('Testing typing stop...');
+                socket.emit('typing-stop', { chatId: currentChat._id });
+                showTypingIndicator(false, currentUser._id);
+                showToast('Typing test completed!', 'success');
+            }, 3000);
+        }
+
+        function searchChats(query) {
+            const filteredChats = chats.filter(chat => {
+                const otherParticipant = chat.participants.find(p => p.user._id !== currentUser._id);
+                const displayName = chat.isGroup ? chat.groupName : otherParticipant.user.name;
+                return displayName.toLowerCase().includes(query.toLowerCase());
+            });
+
+            const chatList = document.getElementById('chatList');
+            chatList.innerHTML = '';
+
+            filteredChats.forEach(chat => {
+                const chatItem = createChatItem(chat);
+                chatList.appendChild(chatItem);
+            });
+        }
+
+        function updateUserStatus(userId, isOnline) {
+            const user = users.find(u => u._id === userId);
+            if (user) {
+                user.isOnline = isOnline;
+            }
+            updateChatList();
+        }
+
+        // Utility Functions
+        function formatTime(date) {
+            if (!date) return '';
+            const now = new Date();
+            const messageDate = new Date(date);
+            const diffMs = now - messageDate;
+            const diffMins = Math.floor(diffMs / 60000);
+
+            if (diffMins < 1) return 'Just now';
+            if (diffMins < 60) return `${diffMins}m ago`;
+            if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`;
+            return messageDate.toLocaleDateString();
+        }
+
+        function showToast(message, type = 'info') {
+            const toastContainer = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+
+            toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        function closeGroupModal() {
+            document.getElementById('groupModal').classList.remove('show');
+        }
+
+        // Group Functions (Basic implementation)
+        function createGroup() {
+            const groupName = document.getElementById('groupName').value.trim();
+            const groupDescription = document.getElementById('groupDescription').value.trim();
+            
+            if (!groupName) {
+                showToast('Please enter group name', 'warning');
+                return;
+            }
+
+            // Mock group creation - replace with actual API call
+            const newGroup = {
+                _id: Date.now().toString(),
+                isGroup: true,
+                groupName: groupName,
+                groupDescription: groupDescription,
+                participants: [{ user: currentUser }],
+                lastMessage: null,
+                unreadCount: 0
+            };
+
+            chats.unshift(newGroup);
+            updateChatList();
+            closeGroupModal();
+            showToast('Group created successfully!', 'success');
+        }
+
+        // Initialize member list for group creation
+        function initializeMemberList() {
+            const memberList = document.getElementById('memberList');
+            memberList.innerHTML = '';
+
+            users.forEach(user => {
+                if (user._id !== currentUser._id) {
+                    const memberItem = document.createElement('div');
+                    memberItem.className = 'member-item';
+                    memberItem.innerHTML = `
+                        <input type="checkbox" class="member-checkbox" value="${user._id}">
+                        <div class="member-avatar">${user.name.charAt(0).toUpperCase()}</div>
+                        <div class="member-info">
+                            <div>${user.name}</div>
+                            <div style="font-size: 12px; color: var(--text-secondary);">${user.email}</div>
+                        </div>
+                    `;
+                    memberList.appendChild(memberItem);
+                }
+            });
+        }
+
+        // Auto-reconnect socket
+        setInterval(() => {
+            if (socket && !socket.connected) {
+                socket.connect();
+            }
+        }, 5000);
+
+        // Request notification permission
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+
+        // Show browser notification for new messages
+        function showNotification(title, body) {
+            if (Notification.permission === 'granted') {
+                new Notification(title, {
+                    body: body,
+                    icon: '/favicon.ico'
+                });
+            }
+        }
+    </script>
+</body>
+</html>
